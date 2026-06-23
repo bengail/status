@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Status Tracker</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; font-size: 14px; background: #f1f5f9; color: #1e293b; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Toolbar ── */
+.toolbar { display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: #1e293b; color: white; flex-shrink: 0; flex-wrap: wrap; }
+.toolbar h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; margin-right: 4px; }
+.file-status { font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.spacer { flex: 1; }
+
+/* ── Buttons ── */
+.btn { padding: 6px 11px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; transition: opacity 0.15s; white-space: nowrap; line-height: 1.4; }
+.btn:hover { opacity: 0.82; }
+.btn-primary  { background: #3b82f6; color: white; }
+.btn-secondary{ background: #334155; color: #cbd5e1; }
+.btn-success  { background: #10b981; color: white; }
+.btn-sm  { padding: 3px 9px; font-size: 11px; }
+.btn-icon{ padding: 3px 5px; background: transparent; color: inherit; border-radius: 4px; line-height: 1; }
+.btn-icon:hover { background: rgba(0,0,0,0.08); opacity: 1; }
+.btn-danger-icon { color: #ef4444; }
+
+/* ── Layout ── */
+.main { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Left panel ── */
+.projects-panel { width: 240px; flex-shrink: 0; background: white; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; overflow: hidden; }
+.panel-hdr { padding: 10px 10px 10px 12px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.panel-hdr-title { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; }
+.projects-list { flex: 1; overflow-y: auto; padding: 5px; }
+
+.project-nav { display: flex; align-items: center; gap: 5px; padding: 7px 7px; border-radius: 7px; cursor: pointer; border: 1.5px solid transparent; margin-bottom: 2px; transition: background 0.1s; user-select: none; }
+.project-nav:hover { background: #f1f5f9; }
+.project-nav.drag-over { border-color: #3b82f6; background: #eff6ff; }
+.project-nav.dragging { opacity: 0.4; }
+.nav-drag { color: #cbd5e1; cursor: grab; font-size: 14px; flex-shrink: 0; }
+.nav-drag:active { cursor: grabbing; }
+.nav-chevron { font-size: 10px; color: #94a3b8; flex-shrink: 0; width: 12px; transition: transform 0.15s; }
+.nav-chevron.open { transform: rotate(90deg); }
+.nav-name { flex: 1; font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-count { font-size: 11px; color: #94a3b8; background: #f1f5f9; padding: 1px 6px; border-radius: 10px; flex-shrink: 0; }
+.nav-actions { display: none; gap: 1px; flex-shrink: 0; }
+.project-nav:hover .nav-actions { display: flex; }
+
+/* ── Right panel ── */
+.cards-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+.global-bar { padding: 8px 14px; border-bottom: 1px solid #e2e8f0; background: white; display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.search-input { padding: 5px 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 12px; width: 190px; }
+.search-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.12); }
+select.ctrl { padding: 5px 8px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 12px; background: white; cursor: pointer; }
+select.ctrl:focus { outline: none; border-color: #3b82f6; }
+
+.cards-scroll { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+/* ── Project card ── */
+.proj-card { background: white; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+
+.card-hdr { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; user-select: none; border-bottom: 1px solid transparent; transition: background 0.1s; }
+.card-hdr:hover { background: #f8fafc; }
+.card-hdr.open { border-bottom-color: #e2e8f0; }
+.card-chevron { font-size: 10px; color: #94a3b8; flex-shrink: 0; width: 12px; transition: transform 0.15s; }
+.card-chevron.open { transform: rotate(90deg); }
+.card-title { font-weight: 600; font-size: 14px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-count { font-size: 11px; color: #94a3b8; background: #f1f5f9; padding: 2px 7px; border-radius: 10px; flex-shrink: 0; }
+.card-actions { display: flex; gap: 2px; flex-shrink: 0; }
+
+.card-notes { padding: 6px 14px 8px; font-size: 11px; color: #64748b; background: #f8fafc; border-bottom: 1px solid #e2e8f0; white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+
+.card-body { display: none; }
+.card-body.open { display: block; }
+
+/* ── Item table ── */
+.item-table { width: 100%; }
+
+.item-table-hdr,
+.item-table-row { display: grid; gap: 0; border-bottom: 1px solid #f1f5f9; }
+
+/* columns: [drag] title | status | effort/eta | notes | actions */
+.item-table.with-drag .item-table-hdr,
+.item-table.with-drag .item-table-row { grid-template-columns: 22px minmax(0,2.5fr) 112px 140px minmax(0,1fr) 68px; }
+.item-table.no-drag .item-table-hdr,
+.item-table.no-drag .item-table-row  { grid-template-columns: minmax(0,2.5fr) 112px 140px minmax(0,1fr) 68px; }
+
+.item-table-hdr { background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+.th { padding: 6px 10px; font-size: 10px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+.th.drag-col { padding: 6px 4px; }
+
+.item-table-row { transition: background 0.08s; }
+.item-table-row:hover { background: #fafbfc; }
+.item-table-row:last-child { border-bottom: none; }
+.item-table-row.drag-over { outline: 2px solid #3b82f6; outline-offset: -2px; }
+.item-table-row.dragging { opacity: 0.4; }
+
+.td { padding: 8px 10px; font-size: 12.5px; display: flex; align-items: center; min-width: 0; }
+.td.drag-col { padding: 8px 4px; justify-content: center; }
+.td-title { font-weight: 500; color: #1e293b; }
+.td-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.td-notes span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; color: #94a3b8; font-size: 11.5px; }
+.td-actions { gap: 2px; justify-content: flex-end; padding-right: 10px; }
+.row-drag { color: #d1d5db; cursor: grab; font-size: 13px; }
+.row-drag:active { cursor: grabbing; }
+
+/* Status badges */
+.status-badge { padding: 2px 9px; border-radius: 12px; font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: filter 0.1s; }
+.status-badge:hover { filter: brightness(0.92); }
+.badge-ToDiscuss { background: #f1f5f9; color: #475569; }
+.badge-Planned    { background: #dbeafe; color: #1d4ed8; }
+.badge-InProgress { background: #fef3c7; color: #92400e; }
+.badge-Done       { background: #d1fae5; color: #065f46; }
+
+/* Effort/ETA combined cell */
+.td-efeta { flex-direction: column; align-items: flex-start; gap: 1px; }
+.ef-effort { font-size: 11.5px; color: #475569; }
+.ef-eta    { font-size: 11px;   color: #94a3b8; }
+
+/* Card footer */
+.card-footer { padding: 8px 12px; border-top: 1px solid #f1f5f9; display: flex; justify-content: flex-start; }
+
+/* Empty states */
+.card-empty { padding: 14px 14px; font-size: 12px; color: #94a3b8; font-style: italic; }
+.no-projects { display: flex; align-items: center; justify-content: center; height: 100%; color: #94a3b8; font-size: 14px; }
+
+/* ── Modal ── */
+.modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: none; align-items: center; justify-content: center; z-index: 100; }
+.modal-overlay.open { display: flex; }
+.modal { background: white; border-radius: 12px; padding: 22px 24px 20px; width: 460px; max-width: 94vw; box-shadow: 0 24px 60px rgba(0,0,0,0.22); }
+.modal h2 { font-size: 16px; font-weight: 600; margin-bottom: 18px; }
+.form-group { margin-bottom: 13px; }
+.form-group label { display: block; font-size: 12px; font-weight: 500; color: #374151; margin-bottom: 5px; }
+.form-control { width: 100%; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; font-family: inherit; }
+.form-control:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+textarea.form-control { min-height: 72px; resize: vertical; }
+.form-row { display: flex; gap: 10px; }
+.form-row .form-group { flex: 1; }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+/* ── Toast ── */
+.toast { position: fixed; bottom: 18px; right: 18px; background: #1e293b; color: #e2e8f0; padding: 9px 14px; border-radius: 8px; font-size: 12px; z-index: 200; opacity: 0; transition: opacity 0.25s; pointer-events: none; max-width: 300px; }
+.toast.show { opacity: 1; }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>Status Tracker</h1>
+  <span class="file-status" id="fileStatus" title="Current file">localStorage</span>
+  <div class="spacer"></div>
+  <button class="btn btn-secondary" onclick="openFile()" title="Open a JSON file (Chrome/Edge)">Open</button>
+  <button class="btn btn-secondary" onclick="saveFile()" title="Save (Ctrl+S)">Save</button>
+  <button class="btn btn-secondary" onclick="exportJSON()" title="Download as JSON">Export JSON</button>
+  <input type="file" id="importInput" accept=".json" style="display:none" onchange="importJSON(event)">
+  <button class="btn btn-secondary" onclick="document.getElementById('importInput').click()" title="Import a JSON file">Import JSON</button>
+  <button class="btn btn-success" onclick="exportOutlook()" title="Generate Outlook-compatible HTML report">📤 Outlook</button>
+</div>
+
+<div class="main">
+  <!-- Left: project navigation -->
+  <div class="projects-panel">
+    <div class="panel-hdr">
+      <span class="panel-hdr-title">Projects</span>
+      <button class="btn btn-primary btn-sm" onclick="showProjectModal()">+ Add</button>
+    </div>
+    <div class="projects-list" id="projectsList"></div>
+  </div>
+
+  <!-- Right: all project cards -->
+  <div class="cards-panel">
+    <div class="global-bar">
+      <input type="text" class="search-input" id="searchInput" placeholder="Search…" oninput="onFilterChange()">
+      <select class="ctrl" id="filterStatus" onchange="onFilterChange()">
+        <option value="">All statuses</option>
+        <option value="ToDiscuss">To Discuss</option>
+        <option value="Planned">Planned</option>
+        <option value="InProgress">In Progress</option>
+        <option value="Done">Done</option>
+      </select>
+      <select class="ctrl" id="sortBy" onchange="onFilterChange()">
+        <option value="order">Manual order</option>
+        <option value="status">By status</option>
+        <option value="eta">By ETA</option>
+        <option value="effort">By effort</option>
+      </select>
+      <div class="spacer"></div>
+      <button class="btn btn-secondary btn-sm" onclick="collapseAll()">Collapse all</button>
+      <button class="btn btn-secondary btn-sm" onclick="expandAll()">Expand all</button>
+    </div>
+    <div class="cards-scroll" id="cardsScroll"></div>
+  </div>
+</div>
+
+<!-- Project Modal -->
+<div class="modal-overlay" id="projectModal" onclick="if(event.target===this)closeProjectModal()">
+  <div class="modal">
+    <h2 id="projectModalTitle">New project</h2>
+    <div class="form-group">
+      <label>Project name *</label>
+      <input type="text" class="form-control" id="projectName" placeholder="Project name"
+             onkeydown="if(event.key==='Enter')saveProject()">
+    </div>
+    <div class="form-group">
+      <label>Notes (optional)</label>
+      <textarea class="form-control" id="projectNotes" placeholder="Context, links, goals…"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeProjectModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProject()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Item Modal -->
+<div class="modal-overlay" id="itemModal" onclick="if(event.target===this)closeItemModal()">
+  <div class="modal">
+    <h2 id="itemModalTitle">New item</h2>
+    <div class="form-group">
+      <label>Title *</label>
+      <input type="text" class="form-control" id="itemTitle" placeholder="Item title">
+    </div>
+    <div class="form-group">
+      <label>Status</label>
+      <select class="form-control" id="itemStatus">
+        <option value="ToDiscuss">To Discuss</option>
+        <option value="Planned">Planned</option>
+        <option value="InProgress">In Progress</option>
+        <option value="Done">Done</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Remaining effort</label>
+        <input type="text" class="form-control" id="itemEffort" placeholder="e.g. 2d, 4h…">
+      </div>
+      <div class="form-group">
+        <label>ETA</label>
+        <input type="date" class="form-control" id="itemEta">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Notes</label>
+      <textarea class="form-control" id="itemNotes" placeholder="Notes, links, context…"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeItemModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveItem()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const STATUS = {
+  ToDiscuss:  { label: 'To Discuss'  },
+  Planned:    { label: 'Planned'     },
+  InProgress: { label: 'In Progress' },
+  Done:       { label: 'Done'        }
+};
+const STATUS_ORDER = ['ToDiscuss', 'Planned', 'InProgress', 'Done'];
+
+// ─── State ───────────────────────────────────────────────────────────────────
+
+let state = { projects: [], _nextId: 1 };
+let collapsedProjects = new Set(); // UI-only, not persisted
+let filterText   = '';
+let filterStatus = '';
+let sortField    = 'order';
+let fileHandle   = null;
+
+// modal context
+let editingProjectId  = null;
+let editingItemId     = null;
+let editingForProject = null; // which project an item belongs to
+
+// drag state
+let dragSrcId = null;
+let dragKind  = null; // 'project' | 'item'
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+
+function init() {
+  const raw = localStorage.getItem('statusTracker');
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.projects)) {
+        state = parsed;
+        if (!state._nextId) state._nextId = Date.now();
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeProjectModal(); closeItemModal(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveFile(); }
+  });
+
+  render();
+}
+
+// ─── Persistence ─────────────────────────────────────────────────────────────
+
+function persist() {
+  localStorage.setItem('statusTracker', JSON.stringify(state));
+}
+
+function genId() {
+  const id = state._nextId;
+  state._nextId = (state._nextId || 1) + 1;
+  return id;
+}
+
+async function openFile() {
+  if (!window.showOpenFilePicker) {
+    toast('File System Access API not supported — use Chrome or Edge');
+    return;
+  }
+  try {
+    const [handle] = await window.showOpenFilePicker({
+      types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+    });
+    const parsed = JSON.parse(await (await handle.getFile()).text());
+    if (!parsed || !Array.isArray(parsed.projects)) throw new Error('Invalid format');
+    state = parsed;
+    if (!state._nextId) state._nextId = Date.now();
+    fileHandle = handle;
+    collapsedProjects.clear();
+    render();
+    updateFileStatus();
+    toast(`Opened: ${handle.name}`);
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('Error: ' + e.message);
+  }
+}
+
+async function saveFile() {
+  if (!window.showSaveFilePicker && !fileHandle) { exportJSON(); return; }
+  try {
+    if (!fileHandle) {
+      fileHandle = await window.showSaveFilePicker({
+        suggestedName: 'status-tracker.json',
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+      });
+    }
+    const w = await fileHandle.createWritable();
+    await w.write(JSON.stringify(state, null, 2));
+    await w.close();
+    updateFileStatus();
+    toast('File saved');
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('Error: ' + e.message);
+  }
+}
+
+function updateFileStatus() {
+  const el = document.getElementById('fileStatus');
+  el.textContent = fileHandle ? fileHandle.name : 'localStorage';
+  el.title = fileHandle ? fileHandle.name : 'Auto-saved to localStorage';
+}
+
+function exportJSON() {
+  triggerDownload(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'status-tracker.json');
+  toast('JSON exported');
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!parsed || !Array.isArray(parsed.projects)) throw new Error('Invalid format');
+      state = parsed;
+      if (!state._nextId) state._nextId = Date.now();
+      fileHandle = null;
+      collapsedProjects.clear();
+      persist();
+      render();
+      updateFileStatus();
+      toast('Import successful');
+    } catch (err) {
+      toast('Error: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ─── Rendering ───────────────────────────────────────────────────────────────
+
+function render() {
+  renderNav();
+  renderCards();
+  persist();
+}
+
+// Left panel — project navigation list
+function renderNav() {
+  const list = document.getElementById('projectsList');
+  list.innerHTML = '';
+
+  (state.projects || []).forEach(p => {
+    const items = p.items || [];
+    const active = items.filter(i => i.status !== 'Done').length;
+    const isOpen = !collapsedProjects.has(p.id);
+
+    const div = document.createElement('div');
+    div.className = 'project-nav';
+    div.dataset.id = p.id;
+    div.draggable = true;
+    div.innerHTML =
+      `<span class="nav-drag" title="Drag to reorder">⠿</span>` +
+      `<span class="nav-chevron ${isOpen ? 'open' : ''}">▶</span>` +
+      `<span class="nav-name" title="${esc(p.name)}">${esc(p.name)}</span>` +
+      `<span class="nav-count">${active}/${items.length}</span>` +
+      `<span class="nav-actions">` +
+        `<button class="btn btn-icon btn-sm" onclick="editProject(${p.id});event.stopPropagation()" title="Edit project">✎</button>` +
+        `<button class="btn btn-icon btn-sm btn-danger-icon" onclick="deleteProject(${p.id});event.stopPropagation()" title="Delete project">✕</button>` +
+      `</span>`;
+
+    div.addEventListener('click', () => navigateTo(p.id));
+
+    div.addEventListener('dragstart', e => {
+      dragSrcId = p.id; dragKind = 'project';
+      e.dataTransfer.effectAllowed = 'move';
+      requestAnimationFrame(() => div.classList.add('dragging'));
+    });
+    div.addEventListener('dragend', () => {
+      div.classList.remove('dragging');
+      list.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+    });
+    div.addEventListener('dragover', e => {
+      if (dragKind !== 'project') return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      list.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+      div.classList.add('drag-over');
+    });
+    div.addEventListener('drop', e => {
+      e.preventDefault(); div.classList.remove('drag-over');
+      if (dragKind !== 'project' || dragSrcId === p.id) return;
+      const projs = state.projects;
+      const si = projs.findIndex(x => x.id === dragSrcId);
+      const di = projs.findIndex(x => x.id === p.id);
+      const [moved] = projs.splice(si, 1);
+      projs.splice(di, 0, moved);
+      render();
+    });
+
+    list.appendChild(div);
+  });
+}
+
+// Right panel — all project cards
+function renderCards() {
+  const scroll = document.getElementById('cardsScroll');
+  scroll.innerHTML = '';
+
+  const projects = state.projects || [];
+  if (!projects.length) {
+    scroll.innerHTML = '<div class="no-projects">No projects yet — click "+ Add" in the left panel</div>';
+    return;
+  }
+
+  const canDrag = sortField === 'order';
+
+  projects.forEach(p => {
+    const allItems   = p.items || [];
+    const active     = allItems.filter(i => i.status !== 'Done').length;
+    const isOpen     = !collapsedProjects.has(p.id);
+    let   items      = [...allItems];
+
+    // Apply filters
+    if (filterText) {
+      const q = filterText.toLowerCase();
+      items = items.filter(i =>
+        i.title.toLowerCase().includes(q) ||
+        (i.notes || '').toLowerCase().includes(q)
+      );
+    }
+    if (filterStatus) {
+      items = items.filter(i => i.status === filterStatus);
+    }
+
+    // Apply sort
+    if (sortField === 'status') {
+      items.sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
+    } else if (sortField === 'eta') {
+      items.sort((a, b) => (a.eta || '9999').localeCompare(b.eta || '9999'));
+    } else if (sortField === 'effort') {
+      items.sort((a, b) => (a.effort || '').localeCompare(b.effort || ''));
+    }
+
+    // Card container
+    const card = document.createElement('div');
+    card.className = 'proj-card';
+    card.id = 'card-' + p.id;
+
+    // Header
+    const hdr = document.createElement('div');
+    hdr.className = 'card-hdr' + (isOpen ? ' open' : '');
+    hdr.innerHTML =
+      `<span class="card-chevron ${isOpen ? 'open' : ''}">▶</span>` +
+      `<span class="card-title">${esc(p.name)}</span>` +
+      `<span class="card-count">${active}/${allItems.length}</span>` +
+      `<span class="card-actions" onclick="event.stopPropagation()">` +
+        `<button class="btn btn-primary btn-sm" onclick="showItemModal(${p.id})" title="Add item">+ Add item</button>` +
+        `<button class="btn btn-icon" onclick="editProject(${p.id})" title="Edit project">✎</button>` +
+        `<button class="btn btn-icon btn-danger-icon" onclick="deleteProject(${p.id})" title="Delete project">✕</button>` +
+      `</span>`;
+    hdr.addEventListener('click', () => toggleCard(p.id));
+    card.appendChild(hdr);
+
+    // Notes bar
+    if (p.notes && p.notes.trim()) {
+      const nb = document.createElement('div');
+      nb.className = 'card-notes';
+      nb.textContent = p.notes;
+      if (!isOpen) nb.style.display = 'none';
+      card.appendChild(nb);
+    }
+
+    // Body
+    const body = document.createElement('div');
+    body.className = 'card-body' + (isOpen ? ' open' : '');
+
+    if (items.length === 0) {
+      body.innerHTML = `<div class="card-empty">${filterText || filterStatus ? 'No items match the current filters.' : 'No items yet.'}</div>`;
+    } else {
+      const table = document.createElement('div');
+      table.className = 'item-table ' + (canDrag ? 'with-drag' : 'no-drag');
+
+      // Table header
+      const hdrRow = document.createElement('div');
+      hdrRow.className = 'item-table-hdr';
+      hdrRow.innerHTML =
+        (canDrag ? `<div class="th drag-col"></div>` : '') +
+        `<div class="th">Title</div>` +
+        `<div class="th">Status</div>` +
+        `<div class="th">Effort / ETA</div>` +
+        `<div class="th">Notes</div>` +
+        `<div class="th"></div>`;
+      table.appendChild(hdrRow);
+
+      // Item rows
+      items.forEach(item => {
+        const st = STATUS[item.status] || STATUS.ToDiscuss;
+        const etaStr = item.eta ? fmtDate(item.eta) : '';
+
+        const row = document.createElement('div');
+        row.className = 'item-table-row';
+        row.dataset.id = item.id;
+        row.draggable = canDrag;
+
+        row.innerHTML =
+          (canDrag ? `<div class="td drag-col"><span class="row-drag" title="Drag to reorder">⠿</span></div>` : '') +
+          `<div class="td td-title"><span title="${esc(item.title)}">${esc(item.title)}</span></div>` +
+          `<div class="td">` +
+            `<span class="status-badge badge-${item.status}" onclick="cycleStatus(${p.id},${item.id})" title="Click to cycle status">${st.label}</span>` +
+          `</div>` +
+          `<div class="td td-efeta">` +
+            (item.effort ? `<span class="ef-effort">⏱ ${esc(item.effort)}</span>` : '') +
+            (etaStr      ? `<span class="ef-eta">📅 ${esc(etaStr)}</span>` : '') +
+            (!item.effort && !etaStr ? `<span style="color:#e2e8f0">—</span>` : '') +
+          `</div>` +
+          `<div class="td td-notes"><span title="${esc(item.notes || '')}">${esc(item.notes || '')}</span></div>` +
+          `<div class="td td-actions">` +
+            `<button class="btn btn-icon btn-sm" onclick="editItem(${p.id},${item.id})" title="Edit">✎</button>` +
+            `<button class="btn btn-icon btn-sm btn-danger-icon" onclick="deleteItem(${p.id},${item.id})" title="Delete">✕</button>` +
+          `</div>`;
+
+        if (canDrag) {
+          row.addEventListener('dragstart', e => {
+            dragSrcId = item.id; dragKind = 'item';
+            e.dataTransfer.effectAllowed = 'move';
+            requestAnimationFrame(() => row.classList.add('dragging'));
+          });
+          row.addEventListener('dragend', () => {
+            row.classList.remove('dragging');
+            table.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+          });
+          row.addEventListener('dragover', e => {
+            if (dragKind !== 'item') return;
+            e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+            table.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            row.classList.add('drag-over');
+          });
+          row.addEventListener('drop', e => {
+            e.preventDefault(); row.classList.remove('drag-over');
+            if (dragKind !== 'item' || dragSrcId === item.id) return;
+            const its = p.items;
+            const si  = its.findIndex(x => x.id === dragSrcId);
+            const di  = its.findIndex(x => x.id === item.id);
+            const [moved] = its.splice(si, 1);
+            its.splice(di, 0, moved);
+            render();
+          });
+        }
+
+        table.appendChild(row);
+      });
+
+      body.appendChild(table);
+    }
+
+    card.appendChild(body);
+    scroll.appendChild(card);
+  });
+}
+
+// ─── Navigation & Collapse ────────────────────────────────────────────────────
+
+function navigateTo(projectId) {
+  // Expand if collapsed
+  if (collapsedProjects.has(projectId)) {
+    collapsedProjects.delete(projectId);
+    render();
+  }
+  // Scroll to card
+  const card = document.getElementById('card-' + projectId);
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function toggleCard(projectId) {
+  if (collapsedProjects.has(projectId)) {
+    collapsedProjects.delete(projectId);
+  } else {
+    collapsedProjects.add(projectId);
+  }
+  render();
+}
+
+function collapseAll() {
+  (state.projects || []).forEach(p => collapsedProjects.add(p.id));
+  render();
+}
+
+function expandAll() {
+  collapsedProjects.clear();
+  render();
+}
+
+// ─── Filters ─────────────────────────────────────────────────────────────────
+
+function onFilterChange() {
+  filterText   = document.getElementById('searchInput').value;
+  filterStatus = document.getElementById('filterStatus').value;
+  sortField    = document.getElementById('sortBy').value;
+  renderCards();
+}
+
+// ─── Projects CRUD ───────────────────────────────────────────────────────────
+
+function showProjectModal(id) {
+  editingProjectId = id || null;
+  const p = id ? state.projects.find(x => x.id === id) : null;
+  document.getElementById('projectModalTitle').textContent = p ? 'Edit project' : 'New project';
+  document.getElementById('projectName').value  = p ? p.name       : '';
+  document.getElementById('projectNotes').value = p ? (p.notes||'') : '';
+  document.getElementById('projectModal').classList.add('open');
+  setTimeout(() => document.getElementById('projectName').focus(), 50);
+}
+
+function closeProjectModal() {
+  document.getElementById('projectModal').classList.remove('open');
+}
+
+function saveProject() {
+  const name = document.getElementById('projectName').value.trim();
+  if (!name) { toast('Name is required'); return; }
+  const notes = document.getElementById('projectNotes').value.trim();
+
+  if (editingProjectId) {
+    const p = state.projects.find(x => x.id === editingProjectId);
+    p.name = name; p.notes = notes;
+  } else {
+    const p = { id: genId(), name, notes, items: [] };
+    state.projects.push(p);
+  }
+  closeProjectModal();
+  render();
+}
+
+function editProject(id)   { showProjectModal(id); }
+
+function deleteProject(id) {
+  const p = state.projects.find(x => x.id === id);
+  if (!p) return;
+  if (!confirm(`Delete project "${p.name}" and all its items?`)) return;
+  state.projects = state.projects.filter(x => x.id !== id);
+  collapsedProjects.delete(id);
+  render();
+}
+
+// ─── Items CRUD ──────────────────────────────────────────────────────────────
+
+function showItemModal(projectId, itemId) {
+  const project = state.projects.find(p => p.id === projectId);
+  if (!project) return;
+  editingForProject = projectId;
+  editingItemId     = itemId || null;
+  const item = itemId ? (project.items || []).find(i => i.id === itemId) : null;
+
+  document.getElementById('itemModalTitle').textContent = item ? 'Edit item' : 'New item';
+  document.getElementById('itemTitle').value  = item ? item.title        : '';
+  document.getElementById('itemStatus').value = item ? item.status       : 'ToDiscuss';
+  document.getElementById('itemEffort').value = item ? (item.effort||'') : '';
+  document.getElementById('itemEta').value    = item ? (item.eta||'')    : '';
+  document.getElementById('itemNotes').value  = item ? (item.notes||'')  : '';
+
+  document.getElementById('itemModal').classList.add('open');
+  setTimeout(() => document.getElementById('itemTitle').focus(), 50);
+}
+
+function closeItemModal() {
+  document.getElementById('itemModal').classList.remove('open');
+}
+
+function saveItem() {
+  const title = document.getElementById('itemTitle').value.trim();
+  if (!title) { toast('Title is required'); return; }
+  const project = state.projects.find(p => p.id === editingForProject);
+  if (!project) return;
+
+  const data = {
+    title,
+    status: document.getElementById('itemStatus').value,
+    effort: document.getElementById('itemEffort').value.trim(),
+    eta:    document.getElementById('itemEta').value,
+    notes:  document.getElementById('itemNotes').value.trim()
+  };
+
+  if (editingItemId) {
+    const item = project.items.find(i => i.id === editingItemId);
+    Object.assign(item, data);
+  } else {
+    project.items = project.items || [];
+    project.items.push({ id: genId(), ...data });
+  }
+  closeItemModal();
+  render();
+}
+
+function editItem(projectId, itemId) { showItemModal(projectId, itemId); }
+
+function deleteItem(projectId, itemId) {
+  const project = state.projects.find(p => p.id === projectId);
+  if (!project) return;
+  if (!confirm('Delete this item?')) return;
+  project.items = project.items.filter(i => i.id !== itemId);
+  render();
+}
+
+function cycleStatus(projectId, itemId) {
+  const project = state.projects.find(p => p.id === projectId);
+  const item    = (project.items || []).find(i => i.id === itemId);
+  if (!item) return;
+  item.status = STATUS_ORDER[(STATUS_ORDER.indexOf(item.status) + 1) % STATUS_ORDER.length];
+  render();
+}
+
+// ─── Outlook Export ──────────────────────────────────────────────────────────
+
+function exportOutlook() {
+  const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  const SC = {
+    ToDiscuss:  { bg: '#E8EAED', color: '#3C4043', label: 'To Discuss'  },
+    Planned:    { bg: '#D2E3FC', color: '#185ABC', label: 'Planned'     },
+    InProgress: { bg: '#FEF3C7', color: '#78350F', label: 'In Progress' },
+    Done:       { bg: '#CEEAD6', color: '#065F46', label: 'Done'        }
+  };
+
+  let body = '';
+
+  (state.projects || []).forEach(project => {
+    const items  = project.items || [];
+    const active = items.filter(i => i.status !== 'Done').length;
+
+    body += `
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:2px;">
+  <tr>
+    <td style="background-color:#1E293B;padding:8px 14px;border-radius:5px 5px 0 0;">
+      <span style="font-family:Calibri,Arial,sans-serif;font-size:13pt;font-weight:bold;color:#FFFFFF;">${escOut(project.name)}</span>
+      <span style="font-family:Calibri,Arial,sans-serif;font-size:9pt;color:#94A3B8;margin-left:10px;">${active} active · ${items.length} total</span>
+    </td>
+  </tr>
+</table>`;
+
+    if (project.notes && project.notes.trim()) {
+      body += `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:2px;">
+  <tr><td style="background-color:#F8FAFC;padding:6px 14px;border:1px solid #E2E8F0;border-top:none;font-family:Calibri,Arial,sans-serif;font-size:9pt;color:#64748B;">${escOut(project.notes)}</td></tr>
+</table>`;
+    }
+
+    if (!items.length) {
+      body += `<p style="font-family:Calibri,Arial,sans-serif;font-size:10pt;color:#9CA3AF;font-style:italic;margin:0 0 20px 4px;">No items.</p>`;
+      return;
+    }
+
+    body += `
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:1px solid #E2E8F0;border-top:none;margin-bottom:24px;">
+  <tr style="background-color:#F8FAFC;">
+    <td width="38%" style="padding:6px 12px;font-family:Calibri,Arial,sans-serif;font-size:8.5pt;font-weight:bold;color:#64748B;border-bottom:1px solid #E2E8F0;">TITLE</td>
+    <td width="14%" style="padding:6px 8px;font-family:Calibri,Arial,sans-serif;font-size:8.5pt;font-weight:bold;color:#64748B;border-bottom:1px solid #E2E8F0;">STATUS</td>
+    <td width="10%" style="padding:6px 8px;font-family:Calibri,Arial,sans-serif;font-size:8.5pt;font-weight:bold;color:#64748B;border-bottom:1px solid #E2E8F0;">EFFORT</td>
+    <td width="12%" style="padding:6px 8px;font-family:Calibri,Arial,sans-serif;font-size:8.5pt;font-weight:bold;color:#64748B;border-bottom:1px solid #E2E8F0;">ETA</td>
+    <td style="padding:6px 8px;font-family:Calibri,Arial,sans-serif;font-size:8.5pt;font-weight:bold;color:#64748B;border-bottom:1px solid #E2E8F0;">NOTES</td>
+  </tr>`;
+
+    // Sort: active first (by status), Done last
+    const sorted = [...items].sort((a, b) => {
+      if (a.status === 'Done' && b.status !== 'Done') return 1;
+      if (a.status !== 'Done' && b.status === 'Done') return -1;
+      return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);
+    });
+
+    sorted.forEach((item, idx) => {
+      const sc     = SC[item.status] || SC.ToDiscuss;
+      const isDone = item.status === 'Done';
+      const rowBg  = isDone ? '#F9FAFB' : (idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC');
+      const etaStr = item.eta ? fmtDate(item.eta) : '';
+
+      body += `
+  <tr style="background-color:${rowBg};">
+    <td style="padding:8px 12px;font-family:Calibri,Arial,sans-serif;font-size:10pt;color:${isDone ? '#6B7280' : '#1E293B'};border-bottom:1px solid #F1F5F9;">${escOut(item.title)}</td>
+    <td style="padding:8px 8px;border-bottom:1px solid #F1F5F9;">
+      <span style="background-color:${sc.bg};color:${sc.color};padding:2px 9px;border-radius:12px;font-family:Calibri,Arial,sans-serif;font-size:8.5pt;font-weight:700;">${sc.label}</span>
+    </td>
+    <td style="padding:8px 8px;font-family:Calibri,Arial,sans-serif;font-size:9pt;color:#64748B;border-bottom:1px solid #F1F5F9;">${escOut(item.effort||'')}</td>
+    <td style="padding:8px 8px;font-family:Calibri,Arial,sans-serif;font-size:9pt;color:#64748B;border-bottom:1px solid #F1F5F9;">${escOut(etaStr)}</td>
+    <td style="padding:8px 8px;font-family:Calibri,Arial,sans-serif;font-size:9pt;color:#64748B;border-bottom:1px solid #F1F5F9;">${escOut(item.notes||'')}</td>
+  </tr>`;
+    });
+
+    body += `\n</table>`;
+  });
+
+  const html = `<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Status Report — ${dateStr}</title></head>
+<body style="margin:0;padding:24px;background:#FFFFFF;">
+<p style="font-family:Calibri,Arial,sans-serif;font-size:16pt;font-weight:bold;color:#1E293B;margin:0 0 3px 0;">Status Report</p>
+<p style="font-family:Calibri,Arial,sans-serif;font-size:10pt;color:#64748B;margin:0 0 28px 0;">${dateStr}</p>
+${body}
+<p style="font-family:Calibri,Arial,sans-serif;font-size:8pt;color:#CBD5E1;margin-top:16px;">Generated ${dateStr} · Status Tracker</p>
+</body>
+</html>`;
+
+  const fname = `status-report-${new Date().toISOString().split('T')[0]}.html`;
+  triggerDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), fname);
+  toast('Outlook report downloaded');
+}
+
+// ─── Utilities ───────────────────────────────────────────────────────────────
+
+function esc(str) {
+  if (str == null) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function escOut(str) {
+  return esc(str).replace(/\n/g, '<br>');
+}
+
+function fmtDate(s) {
+  if (!s) return '';
+  try {
+    return new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch (_) { return s; }
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ─── Start ───────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
